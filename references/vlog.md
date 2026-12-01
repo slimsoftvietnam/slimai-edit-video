@@ -65,6 +65,7 @@ V.ARRANGE.update({1: [(1, "intro", "main"), (2, "stroll", "main"), (5, "light", 
 - **Timing.** Take every time from `on(clip, word)`: the word's time moved to the nearest half beat. A graphic that pops on the beat also lands within 0.18 s of its word. `qb()` snaps to whole beats, `gb(n)` is beat n, and `bar(ch, n, beat)` is a position in a chapter. A sequence of actions (four steps re-running, twenty ticks) moves at half or quarter beats.
 - **Where things go on 16:9.**
   - The top band (y 120-300) holds plates and chips; both heads sit lower. `mini()` plates go two side by side (cx 680 and 1250, cy 212, about 540x156) or three (cx 372, 960, 1548).
+  - Size a row of plates from its words: `plate_row([mini_width(title, sub, icon_kind=...), ...], gap=40)` gives each plate's left, centre and right, centred on the frame. `mini()` never lets its words run past the plate: a title a little too long for its width is set up to 15 % smaller, and a longer one widens the plate around its centre and prints a line, once per title, so you check that it does not reach the next plate.
   - `side_chip()` puts a short chip at the frame's edge beside a speaker, at shoulder height: three or four words.
   - Words behind the speaker (`depth_word`): serif italic amber for questions and feelings ("làm sao?", "kịch bản?"), black with a mint gradient for terms ("playwright", "đọc mã").
   - Captions stay at y 968.

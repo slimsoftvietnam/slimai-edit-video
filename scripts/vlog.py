@@ -12,6 +12,7 @@ same clock, so graphics, reframes and transitions land on beats too:
   cuts into and out of B-roll, the YouTube chapter list, and the B-roll drawn over speech (overlays in beats.json).
 - drawing pieces in the warm palette: plate, mini (a titled plate for the top band), paper (a page of the travel
   journal), chip_row, side_chip, step_row, arrow_h, strike_line, code_lines, shade, rule, underline, tilt, scaled.
+  mini_width and plate_row lay out a row of mini plates from their words, so none overflows or touches the next.
 - ARRANGE: the music's sections per chapter, for vlog_music.py; QUIET: extra windows where audio_mix.py mutes the
   clip's own sound.
 
@@ -266,12 +267,62 @@ def paper(L, x0, y0, x1, y1, a, rot=0.0, r=10, tape=True):
     L.mark(x0, y0 - 30, x1, y1 + 24, pad=40)
 
 
+MINI_SHRINK = 0.85     # a title a little too long for its mini() plate is set up to 15 % smaller before the plate grows
+_MINI_WIDENED = set()
+
+
+def _mini_text_x(num=None, icon_kind=None):
+    """where mini() starts its text, from the plate's left edge: 34 px, then the number or the icon and its gap"""
+    if num is not None:
+        return 34 + text_width(num, font("black", 72)) + 26
+    return 34 + (72 + 28 if icon_kind else 0)
+
+
+def _mini_text_w(title, sub=None):
+    tw = text_width(title, font("bold", 44))
+    return max(tw, text_width(sub, font("medium", 30))) if sub else tw
+
+
+def mini_width(title, sub=None, num=None, icon_kind=None):
+    """the width a mini() plate needs for its words at full size (34 px clear at both ends): size a row with it"""
+    return int(math.ceil(_mini_text_x(num, icon_kind) + _mini_text_w(title, sub) + 34))
+
+
+def plate_row(widths, gap=40, cx=None):
+    """plates side by side, the row centred on cx (the frame's centre by default): [(left, centre, right)] for each
+    width. With widths from mini_width(), a row of mini() plates holds its words and keeps `gap` between plates:
+        (a0, ac, a1), (b0, bc, b1) = plate_row([mini_width("trình duyệt", "chỉ riêng trình duyệt", num="1"),
+                                                mini_width("computer use", "toàn bộ máy tính", num="2")])
+        mini(L, ac, 212, a1 - a0, 156, t, t_a, t_out, "trình duyệt", "chỉ riêng trình duyệt", num="1")"""
+    x = (W / 2 if cx is None else cx) - (sum(widths) + gap * (len(widths) - 1)) / 2
+    out = []
+    for w_ in widths:
+        out.append((x, x + w_ / 2, x + w_))
+        x += w_ + gap
+    return out
+
+
 def mini(L, cx, cy, w, h, t, t0, t1, title, sub=None, icon_kind=None, accent=AMBER, glow=0.0, dim=0.0, num=None):
     """a titled plate for the top band: a number or an icon, a title, one line under it. Pops in at t0. Two side by
-    side at cx 680 / 1250 (or three at 372 / 960 / 1548), cy 212, about 540 x 156: they stay above both heads."""
+    side at cx 680 / 1250 (or three at 372 / 960 / 1548), cy 212, about 540 x 156: they stay above both heads.
+    The words never run past the plate: when they need more than w (mini_width), they are set up to 15 % smaller,
+    and past that the plate widens around cx and a line is printed, once per title, to check its neighbours. A row
+    laid out with plate_row() and mini_width() needs neither. Returns the plate's rect as drawn (x0, y0, x1, y1)."""
     v = fade(t, t0, t1)
     if v <= 0:
         return None
+    s = 1.0
+    off, tw = _mini_text_x(num, icon_kind), _mini_text_w(title, sub)
+    if off + tw + 34 > w:
+        room = w - off - 34
+        if room >= tw * MINI_SHRINK:
+            s = room / tw
+        else:
+            w = mini_width(title, sub, num, icon_kind)
+            if title not in _MINI_WIDENED:
+                _MINI_WIDENED.add(title)
+                print(f"mini: {title!r} needs a {w} px plate: widened around x {cx:g}, check its neighbours "
+                      f"(or lay the row out with plate_row and mini_width)", flush=True)
     k = 0.6 + 0.4 * pop(t, t0)
     a = v * (1 - 0.55 * dim)
     with tilt(L, cx, cy, 0.0, k):
@@ -285,10 +336,10 @@ def mini(L, cx, cy, w, h, t, t0, t1, title, sub=None, icon_kind=None, accent=AMB
             icon(L.c, icon_kind, tx + 36, cy, 72, accent, 255 * a, sw=5)
             tx += 72 + 28
         if sub:
-            draw_text(L, title, font("bold", 44), tx, cy - 8, rgb=WHITE, a=255 * a, align="left")
-            draw_text(L, sub, font("medium", 30), tx, cy + 38, rgb=(222, 222, 212), a=240 * a, align="left")
+            draw_text(L, title, font("bold", 44 * s), tx, cy - 8, rgb=WHITE, a=255 * a, align="left")
+            draw_text(L, sub, font("medium", 30 * s), tx, cy + 38, rgb=(222, 222, 212), a=240 * a, align="left")
         else:
-            draw_text(L, title, font("bold", 44), tx, cy + 15, rgb=WHITE, a=255 * a, align="left")
+            draw_text(L, title, font("bold", 44 * s), tx, cy + 15, rgb=WHITE, a=255 * a, align="left")
     L.mark(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2 + 14, pad=40)
     return (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
 
