@@ -6,7 +6,7 @@ Trước khi dựng, Claude gửi hai ảnh lấy từ chính video của bạn 
 
 - **Phong cách dựng:** một trong bốn kiểu.
   - **Tiêu chuẩn** (mặc định): nhịp nhanh, chữ đứng sau người nói, sơ đồ; ra cả bản dọc và bản ngang.
-  - **Trailer phim**: màn đen chèn chữ, trống dồn, twist và một câu kêu gọi follow hài hước ở cuối; 45-90 giây, cho TikTok.
+  - **Trailer phim**: mở ngay bằng gương mặt người nói, câu hỏi và tiếng boom; màn đen chèn chữ giữa các nhịp, trống dồn, twist và một câu kêu gọi follow hài hước ở cuối; 45-90 giây, cho TikTok. Video dài thì chia thành series nhiều phần, có dàn ý trước.
   - **Vlog chill (khớp nhạc)**: nhịp chậm kiểu vlog du lịch, giữ gần hết câu chuyện, mọi nhát cắt và chữ hiện đúng phách nhạc lo-fi do code viết, thẻ chương trên cảnh hậu trường; bản ngang YouTube.
   - **Motion viral (TikTok)**: 2 giây đầu nói rõ chủ đề với người tách nền như sticker trên nền tia sáng và tiêu đề 3D, một hình ảnh chạy xuyên suốt video (như con trỏ chuột tự bấm), chữ khoét lỗ bay xuyên qua, phụ đề màu xếp tầng, lời kêu gọi đặt ngay sau ý mạnh nhất; 60-95 giây.
 - **Màu:** màu gốc iPhone (mặc định), màu phim ấm, màu phim tương phản hoặc màu trung tính. Màu gốc iPhone giữ hình như file quay: không khử nhiễu, không làm nét thêm, vùng nắng vẫn giữ chi tiết.
@@ -72,13 +72,13 @@ Các bước và file chính trong `scripts/`:
 
 | Bước | File |
 |---|---|
-| Nhận video, nghe lời thoại | `init_project.py`, `transcribe.py`, `find_faces.py`, `speaker_hints.py` |
+| Nhận video, nghe lời thoại | `init_project.py`, `repair_dropouts.py` (mic không dây rớt tiếng), `transcribe.py`, `find_faces.py`, `speaker_hints.py`; soát mép cắt: `sound_runs.py` |
 | Hỏi phong cách và màu | `style_preview.py`, `look_preview.py` |
 | Cắt | `select.json` → `build_timeline.py`; kiểu vlog: `vlog_cut.json` → `beat_fit.py`, `clamp_words.py` |
 | Master và tách người | `build_master.py` (màu, `film_look.py`), `matte.py` |
 | Thiết kế (`design.py` của project) | `story.py` và `engine.py`, `gfx.py`; kiểu trailer: `trailer.py`; vlog: `vlog.py`; motion: `fx.py`, `rawstyle.py`, `rawgroups.py`; giao diện máy tính: `ui.py` |
-| Âm thanh | `audio_mix.py` (preset `standard`, `score`, `score_solo`, `vlog`) gọi `compose.py`, `vlog_music.py`, `trailer_score.py`, `modern_score.py`, `track_music.py`, `modern_sfx.py`, `audio_engine.py`; nhạc có bản quyền: `music_analyse.py` |
-| Render, soát | `render.py`, `review.py` |
+| Âm thanh | `level_voice.py` (cân giọng to nhỏ), `audio_mix.py` (preset `standard`, `score`, `score_solo`, `vlog`) gọi `compose.py`, `vlog_music.py`, `trailer_score.py`, `modern_score.py`, `track_music.py`, `modern_sfx.py`, `audio_engine.py`; hiệu ứng âm thanh từ thư mục file: `sfx_folder.py`; nhạc có bản quyền: `music_analyse.py` |
+| Render, soát | `render.py` (`--patch`: render lại riêng đoạn vừa sửa), `review.py` |
 | Giao | `episode.py`, `finish.py`, `export_captions.py`, `thumbnail.py`, `youtube_meta.py` |
 
 ## Kiểm tra khi sửa skill

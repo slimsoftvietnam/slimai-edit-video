@@ -18,13 +18,15 @@ HD is what the user wants for YouTube. Render 4K (`--ss 2`, CRF 18) only if they
 
 ## Before starting
 
-Run `python <skill>/scripts/doctor.py` once per machine; missing packages are in `<skill>/requirements.txt`, and Whisper downloads its model (about 1.5 GB) on first use, so ask before installing or downloading. Then settle five things:
+Run `python <skill>/scripts/doctor.py` once per machine; missing packages are in `<skill>/requirements.txt`, and Whisper downloads its model (about 1.5 GB) on first use, so ask before installing or downloading. It also prints free memory and disk: a long edit needs both (`references/gotchas.md`, Machine). Then settle these:
 
 - **Formats**: both unless the user names one. Do not ask.
 - **Style**: always ask, with a demo, together with the colour, as step 1 describes, unless the request already names a style ("làm kiểu trailer phim"). The default is the standard edit. A trailer is made for TikTok; offer the 16:9 version only if they ask. The vlog style is a horizontal YouTube edit only, the motion style a TikTok edit only.
 - **Colour**: always ask, with a preview, as step 1 describes, unless the request already says which colour. The default is `iphone`, the colour the phone recorded with no grade and no film grain, halation, vignette or light leaks. It also skips the denoise and the extra sharpening, and tone-maps HLG so that sunlit skin and clothes keep their texture. The user compares the edit with the original on the phone.
 - **Episode**: every video is an episode, and its deliverables go in a folder of their own, `<working dir>/output/<NN>_<name>/` (step 9). The number is the one at the start of the source file name: `01_Phong_van.mov` is episode 01, and `init_project.py` records it. If the source name has no number, step 1 asks.
 - **Project folder**: `<working dir>/projects/<slug>`. Do not ask. Never overwrite an earlier deliverable: a new version takes the next `_vN`.
+- **Sound effects**: synthesised in code, or files from the user's own folder of sound effects (`<working dir>/Sound effect Video`, or the folder `project.json` names as `"sfx_dir"`). When such a folder exists, ask in step 1; she chose the files on tập 17.
+- **A long source for TikTok**: when the source runs well past 3 minutes and the user wants TikTok, propose a series of parts with an outline first (`references/trailer.md`, "A series from a long video"), not one cut.
 
 Set expectations on time. On an i5 laptop a 2-minute edit from a 6-minute source takes about 20 min of transcription, 4 min for the master, 15 min for mattes (`matte.py`), and about 9 min each for the vertical and HD renders. Long steps go in the background, one heavy job at a time.
 
@@ -34,6 +36,7 @@ Set expectations on time. On an i5 laptop a 2-minute edit from a 6-minute source
 
 ```bash
 python <skill>/scripts/init_project.py SOURCE PROJECT --language vi --prompt "Cuộc trò chuyện về Claude Cowork, ChatGPT Work và GitHub."
+python <skill>/scripts/repair_dropouts.py PROJECT --check    # a wireless mic's dropouts; when it finds holes, run it without --check
 python <skill>/scripts/transcribe.py PROJECT                 # start in the background, then ask style and colour
 python <skill>/scripts/look_preview.py PROJECT PROJECT/look_choices.jpg
 python <skill>/scripts/find_faces.py PROJECT --names M,W
@@ -41,14 +44,14 @@ python <skill>/scripts/style_preview.py PROJECT PROJECT/style_choices.jpg
 python <skill>/scripts/speaker_hints.py PROJECT
 ```
 
-**Ask about style and colour on every new video**, unless the request already says which. Send `style_choices.jpg` (one frame of their video drawn in each style: three vertical frames per style, four 16:9 frames for the vlog) and `look_choices.jpg` (the same video in all four looks) with SendUserFile, then ask one AskUserQuestion with two questions. Add a third when `init_project` says the source name has no episode number. Leave out a question the request has already answered. If they want to see a style in motion, send the preview of an earlier edit in that style when one exists in the output folder. Before there is a project (the user asks what the styles look like), send `<skill>/docs/style_choices.jpg`: tập 16 drawn in all four.
+**Ask about style and colour on every new video**, unless the request already says which. Send `style_choices.jpg` (one frame of their video drawn in each style: three vertical frames per style, four 16:9 frames for the vlog) and `look_choices.jpg` (the same video in all four looks) with SendUserFile, then ask one AskUserQuestion with two questions. Add a question when `init_project` says the source name has no episode number, and one when the user has a folder of sound effects. Leave out a question the request has already answered. If they want to see a style in motion, send the preview of an earlier edit in that style when one exists in the output folder. Before there is a project (the user asks what the styles look like), send `<skill>/docs/style_choices.jpg`: tập 16 drawn in all four.
 
 Style: "Bạn muốn dựng theo phong cách nào? (xem ảnh minh họa vừa gửi)", header "Phong cách". Offer these four options in this order, the default first. A landscape source suits all four; for a portrait source leave out the vlog, which needs the wide two-shot:
 
 | Label | Description | What it changes |
 |---|---|---|
 | Tiêu chuẩn (mặc định) | Nhịp nhanh, chữ đứng sau người nói, sơ đồ motion graphic, phụ đề từng chữ, nhạc nền nhẹ; ra cả bản dọc và ngang | the workflow below as written |
-| Trailer phim | Mở bằng câu hỏi, màn đen chèn chữ, trống dồn, im lặng trước khi lật bài, twist ở cuối; 45-90 giây, cho TikTok | read `references/trailer.md` before step 2 |
+| Trailer phim | Mở ngay bằng gương mặt và câu hỏi kèm tiếng boom, màn đen chèn chữ giữa các nhịp, trống dồn, im lặng trước khi lật bài, twist ở cuối; 45-90 giây, cho TikTok | read `references/trailer.md` before step 2 |
 | Vlog chill (khớp nhạc) | Nhịp chậm kiểu vlog du lịch, giữ gần hết câu chuyện, mọi nhát cắt và chữ hiện đúng phách nhạc lo-fi, thẻ chương trên cảnh hậu trường; bản ngang YouTube | read `references/vlog.md` before step 2 |
 | Motion viral (TikTok) | 2 giây đầu nói rõ chủ đề: người tách nền như sticker trên nền tia sáng, tiêu đề 3D, nhạc drop; một hình ảnh xuyên suốt (như con trỏ chuột tự bấm), chữ khoét lỗ bay xuyên qua, phụ đề màu xếp tầng, kêu gọi ngay sau ý mạnh nhất; 60-95 giây | read `references/motion.md` before step 2 |
 
@@ -69,6 +72,8 @@ Episode, only when the source name has no number: "Video này là tập mấy?",
 - Options: "Tập NN (số tiếp theo)" first, then "Không đánh số". NN comes from `episode.py --next OUTPUT`; the user may type another number.
 - Then set `"episode"` in `project.json`: `NN_<name>` (`episode.normalise()` gives the form), or the name alone for "Không đánh số".
 
+Sound effects, only when the user has a folder of them: "Hiệu ứng âm thanh lấy từ đâu?", header "Âm thanh". Options: "File trong thư mục Sound effect Video (khuyên dùng)" first, then "Âm tạo bằng code". For the files, the design imports `sfx_folder` (`design-playbook.md` section 7); set `"sfx_dir"` in `project.json` after `find_faces.py` has finished when the folder is elsewhere.
+
 `--prompt` tells Whisper the names and jargon to expect. Write it as one natural sentence in the video's language: a bare keyword list can make Whisper skip most of the speech. `init_project` warns about thin sources; pass those warnings on. `transcribe` reports any speech it had to re-hear or could not place, so read that output. Then look at `faces_check.jpg`. Everything that sits behind a head depends on those markers, so correct `project.json` by hand when one is off. Treat `speakers.txt` as a draft: open frames for any segment with a score below about 1.3. Mouth motion is reliable, voice pitch is not. Names in `--names` go left to right.
 
 Tested on landscape and portrait sources, 1080p and 4K, HLG and SDR, one person and two. PQ is written but has not been run on a real clip, so check a graded frame first. A portrait source makes a good vertical video, but its 16:9 version can only be a tight crop on the face, so offer the vertical alone. The camera is assumed static: a moving camera breaks the fixed face positions, so look at the footage first and say so if it does not fit, rather than forcing it. Log footage is not supported.
@@ -79,7 +84,10 @@ Read the whole transcript before cutting. This is the step that decides whether 
 
 - **Hook first.** Find the strongest claim or contradiction anywhere in the source and open on it. It must land inside the first 3 seconds.
 - **One throughline.** Each clip either raises a question or answers one. Cut setup, repetition and asides, even good ones. A 6.5-minute talk became 2 minutes in the worked example.
-- **Fix what Whisper misheard** in `fixes`. For a doubtful passage, re-listen: `transcribe.py PROJECT --range a b --prompt "expected words"`. Captions with wrong words read as careless, so check names and jargon especially.
+- **Cut the hedges.** "Cứ liều trả lời nhé, chưa chắc là đã đúng hoàn toàn", "anh nghĩ là": the user had one cut from right after a hook. An answer starts on its first claim, unless the doubt is the point. Name such cuts in `_nguon.txt`.
+- **Fix what Whisper misheard** in `fixes`. For doubtful passages, re-listen to all of them in one call: `transcribe.py PROJECT --range a b c d ... --no-prompt`, or with `--prompt "expected words"`. Captions with wrong words read as careless, so check names and jargon especially.
+- **Check a hard cut's edges on the audio.** Whisper can place a word 0.3-0.9 s late. `sound_runs.py PROJECT t0 t1` prints where the sound starts and ends around it.
+- **Merge a better re-listen.** A long stretch of words with nothing on it, or a gap in the words where the audio has speech, is often a sentence Whisper skipped. When a re-listen hears it, add `--merge` (and `--span x y` for just that part) to put its words into the transcript. Doubt any word that comes from your prompt (`references/gotchas.md`).
 
 Schema and field meanings are at the top of `scripts/build_timeline.py`; see `examples/repo-ai-agent/select.json`. A trailer has a shape of its own (hook, the old way, the turn, the reveal, the escalation, the twist and the title) and leaves silences for its black cards with `gap_after`; see `references/trailer.md` and `examples/ai-agent-trailer/select.json`. A motion cut follows the trailer's shape with the hook and the call to act placed as `references/motion.md` says; see `examples/playwright-tiktok/`. A vlog cut is written as `vlog_cut.json` (speech clips, chapter cards, B-roll) and `beat_fit.py` turns it into `select.json` with every cut on the music's beat; see `references/vlog.md` and `examples/playwright-vlog/`.
 
@@ -118,11 +126,13 @@ python <skill>/scripts/review.py stills DIR2 SHEET2 3 3 640
 ### 6. Sound
 
 ```bash
+python <skill>/scripts/level_voice.py PROJECT              # survey: soft clips, the lift each needs, which would come out noisy
+python <skill>/scripts/level_voice.py PROJECT --apply      # when the survey lists clips more than 3 dB under the rest
 python <skill>/scripts/audio_mix.py --project PROJECT --fmt tiktok
 python <skill>/scripts/audio_mix.py --project PROJECT --fmt youtube
 ```
 
-Rerun after any change to cues, music sections or the timeline. The mix follows the style through a preset (the first line it prints): `standard` (the composed music), `score` (a design with `score()` events gets the trailer score instead), `score_solo` (a motion edit with a licensed track: its end card is levelled on its own; set by `MIX = "score_solo"` in design.py) and `vlog` (music on the beat grid, B-roll muted under the music; `vlog.setup()` sets it, see `references/vlog.md`). `--preset` overrides it. You cannot hear the mix, so tell the user that and ask them to listen for level and taste. The numbers (`-14 LUFS`, peak) are checked by `finish.py`.
+A voice can swing 15 dB inside one talk, and the mix normalises it as a whole, so level it first when the survey lists soft clips. A clip it marks NOISY (a big lift on a weak signal) is cut and its point told in text over the music: the user's rule. Run audio_mix alone, not next to matte.py or a render: it ran out of memory there. Rerun after any change to cues, music sections or the timeline. The mix follows the style through a preset (the first line it prints): `standard` (the composed music), `score` (a design with `score()` events gets the trailer score instead), `score_solo` (a motion edit with a licensed track: its end card is levelled on its own; set by `MIX = "score_solo"` in design.py) and `vlog` (music on the beat grid, B-roll muted under the music; `vlog.setup()` sets it, see `references/vlog.md`). `--preset` overrides it. You cannot hear the mix, so tell the user that and ask them to listen for level and taste. The numbers (`-14 LUFS`, peak) are checked by `finish.py`.
 
 ### 7. Render
 
@@ -132,6 +142,8 @@ python <skill>/scripts/render.py --project PROJECT --fmt youtube --parallel 2 PR
 ```
 
 A parallel render works through 10 s chunks and prints each one. If it is interrupted, run the same command again and it resumes. Use `--range t0 t1` for quick looks at a passage in motion. It uses fewer workers than asked when free memory is short, and renders a failed chunk once more on its own.
+
+A fix found after the render, when the cut has not changed, needs no full render: `render.py --project PROJECT --fmt youtube --patch t0 t1 [t0 t1 ...] PROJECT/render/youtube.mp4` re-renders only the chunks that overlap those output times and splices them in (16 minutes instead of 70 on tập 17). List every time the change touches, then run audio_mix again before finish.py.
 
 ### 8. Watch it like a viewer
 
@@ -171,7 +183,7 @@ Say what works and what does not, based on what you checked: frames reviewed, th
 
 These come from real feedback on real edits. The reasons matter when a new video needs a judgement call.
 
-- **Hook in the first 3 s, and a small new event every 2-3 s.** Depth word, chip, panel, sound, punch-in. Attention drops when the screen stops changing, but each event must carry meaning from the sentence being spoken. Decoration reads as noise.
+- **Open on a face, with the hook said and shown, and a small new event every 2-3 s.** Frame 1 is the speaker with the hook as big text, never a black card: the user found black openers lost viewers. A boom on frame 1, the voice within 0.2 s, something new every second until 5 s. After that, a depth word, chip, panel, sound or punch-in every 2-3 s. Attention drops when the screen stops changing, but each event must carry meaning from the sentence being spoken. Decoration reads as noise.
 - **Never push in tight on a face.** The user rejected it, and on a 1080p source it also softens the picture. The shot tables stay wide on purpose and stacked zooms are compressed above a knee. To make room for content, shrink the speaker into the card with `PIP`, then let them grow back. Do not zoom in to create space.
 - **Text behind the person.** `depth_word` uses the matte and stays scene-locked, so it moves with the camera and never lands on another person's head. Keep it short: one to three words.
 - **Diagrams explain, they do not repeat the caption.** A panel should show a relationship the sentence only describes: before versus after, a branch, a rollback. Build it in step with the words so it finishes when the sentence does.

@@ -39,5 +39,39 @@ except Exception:
     pass
 check("fonts", os.path.exists(os.path.join(SKILL_DIR, "assets", "fonts", "BeVietnamPro-Black.ttf")))
 check("matting model", os.path.exists(os.path.join(SKILL_DIR, "assets", "rvm", "rvm_mobilenetv3_fp32.torchscript")))
+
+
+def free_memory_gb():
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class MemoryStatus(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong)] + \
+                           [(n, ctypes.c_ulonglong) for n in ("ullTotalPhys", "ullAvailPhys", "ullTotalPageFile",
+                                                              "ullAvailPageFile", "ullTotalVirtual", "ullAvailVirtual",
+                                                              "ullAvailExtendedVirtual")]
+            m = MemoryStatus()
+            m.dwLength = ctypes.sizeof(m)
+            return m.ullAvailPhys / 2 ** 30 if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)) else None
+        return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 2 ** 30
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+# not failures, but the two things that stopped long jobs on a 16 GB laptop: Whisper's paging grew the page file by
+# 12 GB and filled the drive, and renders died with "Insufficient memory" (references/gotchas.md, Machine)
+mem = free_memory_gb()
+if mem is not None:
+    print(f"{'OK  ' if mem >= 3 else 'WARN'} free memory {mem:.1f} GB"
+          + ("" if mem >= 3 else ": close browser tabs and other heavy apps, run one heavy job at a time"))
+for d in sorted({os.path.splitdrive(os.getcwd())[0] or "/", os.path.splitdrive(sys.executable)[0] or "/"}):
+    try:
+        free = shutil.disk_usage(d + os.sep).free / 2 ** 30
+    except OSError:
+        continue
+    print(f"{'OK  ' if free >= 20 else 'WARN'} free disk on {d} {free:.0f} GB"
+          + ("" if free >= 20 else ": a 9 min master is about 5 GB, and Whisper's paging can grow the page file by "
+             "10 GB or more"))
 print("ready" if ok else "fix the FAIL lines first")
 sys.exit(0 if ok else 1)

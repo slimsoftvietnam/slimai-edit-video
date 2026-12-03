@@ -98,7 +98,9 @@ Profiles live in `story.PROFILES`.
 - PiP layout: panel area x 60-1020, y centred on 525, up to 550 tall. Speaker card x 125-955, y 823-1290 (the whole two-shot at 16:9). Caption below it.
 - Chips stack in the zone above the head at y ~250, 345, 440, usually two at most.
 - Depth word size 200-300, `max_w` is capped by the margins automatically.
-- Split screen: the seam is at y 960 and the captions sit on it (baseline 1000). Text goes over the top person's legs (y ~760-900) or behind the bottom person's head (baseline ~1230), never over a face.
+- Split screen: the seam is at y 960 and the captions sit on it (baseline 1000, glyphs up to about y 1015). Text goes over the top person's legs (y ~760-900) or behind the bottom person's head, never over a face.
+  - Behind the bottom person's head, use a baseline of about 1230 for a plain word.
+  - A word with stacked marks (Ầ, Ể, Ỗ) needs about 1260. Those marks rise about a quarter of the font size above the capitals. If their top reaches into the captions, the caption hides them, and "PHẦN 2" reads as "PHÂN 2".
 
 **YouTube 1920x1080.**
 
@@ -175,7 +177,9 @@ SPLIT_FRAME.update({"M": (1190, 668, 560), "W": (665, 621, 560)})   # optional f
   - The captions and their shade move to the seam.
   - A caption line never crosses a split edge: it leaves on the cut.
   - `ctx.behind` goes behind the person in each half.
-- **Placing text.** Free placement is often simplest. The example puts "MCP?" (`big_text` on `ctx.behind`) behind her head at y 1232, and chat chips over his legs at y 765-880.
+- **Placing text.** Free placement is often simplest.
+  - The example puts "MCP?" (`big_text` on `ctx.behind`) behind her head at y 1232, and chat chips over his legs at y 765-880.
+  - Its sequel put "PHẦN 2" at baseline 1262 and size 205, so that the mark on Ầ clears the captions on the seam. Check a still at full size: the clash does not show on a contact sheet.
 - **Limits.** No PiP during a split. A 16:9 render ignores splits, because its two-shot already shows both people.
 
 ## 7. Sound cues and music
@@ -208,6 +212,21 @@ MUSIC.update(drop=A["answer"] - 0.04, stops=[A["key_line"] - 0.32], bpm=96, sect
 
 The first downbeat lands on `drop`, preceded by a tense two-bar intro. Sections snap to bars. Styles: `intro build light groove lift break outro`. Progressions: `main calm tense`. A `stop` cuts the music for a beat just before a key line. Voice is mixed at -16 LUFS, music at -23.5 and ducked, the total at -14.
 
+**Sound effects from files.** When the user has a folder of sound effects (hers is `Sound effect Video` in the working folder; any other goes in `project.json` as `"sfx_dir"`), `sfx_folder.py` plays files in place of the synth. On tập 17 the synth pops sounded thin and sat 25-30 dB under the voice, barely heard on a phone. The files at the levels below came through.
+
+```python
+import sfx_folder as SF
+SF.use(pop="pop", whoosh="swoosh", typing="typing")   # every cue of these kinds, the automatic whooshes too
+SF.use_score(swell="riser")                           # score() events of a kind, in the hits stem
+SF.cue(0.0, "pop", lufs=-23)                          # one sound, levelled to a momentary loudness
+score("sample", 0.0, name="boom_hit", like="boom", gain=0.9)   # frame 1 of a face-first opener
+```
+
+- **Levels against the voice** (about -12 LUFS momentary): an opening pop -23, interface pops -27 to -29, swooshes -28 to -31, typing about -30.
+- **The folder's booms are mostly sub-bass**, so keep a short synthesised crash on top for phone speakers. Use a boom that fades like a natural one (`boom`, `boom_hit`): one held for 0.85 s raised the hits stem 2 dB, and the stem's levelling then took the punch out of it.
+- **`python <skill>/scripts/sfx_folder.py`** lists every file of the folder with its name in `sfx_folder.LIB`, its cut and its loudness. A file that is not in LIB can be used by its file name; it is then cut by measuring it.
+- **`synth=True`** on a cue keeps that one cue synthesised.
+
 ## 8. Recipes
 
 - **Hook.** Big concept word behind the head, two kickers building the claim, then a coral serif question on the provocative word. Strike it when the speaker reverses it, then show the reassuring answer with a shield.
@@ -224,9 +243,10 @@ The first downbeat lands on `drop`, preceded by a tense two-bar intro. Sections 
 ## 9. Checklist before a long render
 
 - Every `PIP` window has a matching panel and no important depth word during it.
-- First 3 s reviewed at 0.5, 1.5 and 2.5 s.
+- First 3 s reviewed at 0.5, 1.5 and 2.5 s. Frame 1 shows the speaker with the hook as text, never a black card, and a boom or hit lands on it. Something new appears every second until 5 s (`references/trailer.md`, "Open on a face").
+- TikTok: every overlay stays inside y 240-1500, x 70-1010, end cards and trackers included. Tập 15's tracker pills (y 1495-1589) and tập 14's card (down to y 1600) sat partly under TikTok's caption area.
 - No chip on a face, no word on the other person's head, in both formats.
-- Vietnamese stacked diacritics (Ấ, Ế, Ỗ) not clipped at the top.
+- Vietnamese stacked diacritics (Ấ, Ế, Ỗ) not clipped at the top, nor hidden under the captions on a split screen's seam.
 - YouTube rail labels do not collide with panels or depth words.
 - Captions do not touch the card in the TikTok PiP layout.
 - Every split screen starts and ends on a cut. Stills on both sides of each edge and in the middle show no text on a face, and the captions on the seam clear of both heads.

@@ -40,6 +40,20 @@ PIP_T = 0.5
 TL = json.load(open(os.path.join(PROJECT, "timeline.json"), encoding="utf-8"))
 WORDS, CLIPS, DUR = TL["words"], TL["clips"], TL["duration"]
 GAPS = [tuple(g) for g in TL.get("gaps", [])]    # (t0, t1, beat): silences left for trailer title cards
+
+
+def _on_frame(t):
+    """timeline.json keeps cut times to the ms (10.667 for frame 320 at 30 fps). Put back on the exact frame time, a
+    cut equals f / FPS, the time render.py gives that frame, so every `a <= t < b` test hands the frame on a cut to the
+    clip after it (render.seg_at, clip_at, the jump-cut punch-ins). Rounded up, it went to the clip before: next to a
+    split screen, where no whip pan covers the cut, one frame showed the listener's crop (tập 17 phần 5, 2026-12-03)."""
+    return round(t * FPS) / FPS
+
+
+for _c in CLIPS:
+    _c["out_in"], _c["out_out"] = _on_frame(_c["out_in"]), _on_frame(_c["out_out"])
+GAPS = [(_on_frame(g0), _on_frame(g1), b) for (g0, g1, b) in GAPS]
+DUR = _on_frame(DUR)
 CL = [c["out_in"] for c in CLIPS]
 END_HOLD = float(CFG.get("end_hold", {}).get(FMT, P["end_hold"]))
 TOTAL = DUR + END_HOLD

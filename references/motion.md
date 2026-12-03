@@ -4,7 +4,8 @@ For a request like "hiệu ứng viral", "giữ chân 2 giây đầu", "motion �
 
 - **Worked example:** `examples/playwright-tiktok/` (89 s from a 6.6-minute talk, two people outdoors, `iphone` colour). Its music is a licensed track that is not in the skill (the design's header says where it comes from).
 - **Format:** TikTok 1080x1920 only. Stay inside the safe zone: y 240-1500, x 70-1010 (`design-playbook.md`).
-- **What it shares with the trailer** (`references/trailer.md`): the story's shape (hook, setup, reveal, escalation, payoff), cards over silences, the score in `score()` events, at most two booms, wide shots, no darkened picture.
+- **What it shares with the trailer** (`references/trailer.md`): the story's shape (hook, setup, reveal, escalation, payoff), cards over silences, the score in `score()` events, at most two booms, wide shots, no darkened picture. Also the face-first opening: no black frame before about 5 s, a boom on frame 1, a save prompt once the value is clear, an open loop early, and no hedges after the hook.
+- **Sound effects** can come from the user's folder of files instead of the synth (`sfx_folder.py`, `design-playbook.md` section 7). She chose them on tập 17 ("dùng sound effect trong folder này").
 
 ## Shape
 

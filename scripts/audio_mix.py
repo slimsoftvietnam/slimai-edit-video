@@ -1,4 +1,5 @@
-"""Build the soundtrack: edited dialogue + music + synthesised SFX, mixed to -14 LUFS.
+"""Build the soundtrack: edited dialogue + music + SFX (synthesised, or files when the design imports sfx_folder.py),
+mixed to -14 LUFS.
 
 python audio_mix.py --project P --fmt tiktok|youtube [--preset NAME] [--reuse-music]
 Outputs in P/audio_<fmt>/: voice_raw.wav voice.wav music.wav sfx.wav mix_pre.wav final_audio.wav (-14 LUFS)
@@ -209,10 +210,13 @@ def sfx_typing(length):
 
 def render_sfx(total):
     buf = np.zeros((total, 2), np.float32)
+    files = sys.modules.get("sfx_folder")      # sound effects from a folder of files, when the design imports it
     base = {"whoosh": -15, "pop": -17, "tick": -21, "impact": -11, "swipe": -16, "shimmer": -20,
             "ding": -21, "glitch": -21, "rewind": -14, "connect": -17, "click": -15, "beep": -17,
             "shutter": -16, "pluck": -14, "swell": -17, "typing": -12}
     for (t, kind, gain, kw) in D.CUES:
+        if files is not None and files.from_file(kind, kw):
+            continue
         if kind == "whoosh":
             x = ae.sfx_whoosh(length=kw.get("length", 0.5), direction=kw.get("direction", 1))
             t = t - kw.get("length", 0.5) * 0.55  # peak lands on the cue
@@ -252,6 +256,8 @@ def render_sfx(total):
             continue
         g = db_to_gain(base[kind]) * gain / max(1e-6, np.abs(x).max())
         ae.add(buf, x * g, int(t * SR))
+    if files is not None:
+        files.add_cues(buf, D.CUES)
     return buf
 
 
@@ -359,7 +365,12 @@ def mix_standard():
     mix = vox + music_d + sfx
     pre = os.path.join(OUT, "mix_pre.wav")
     wr(pre, mix * 0.9)
-    loudnorm(pre, os.path.join(OUT, "final_audio.wav"))     # -14 LUFS, -1.2 dBTP
+    if any(c[0] < 0.05 for c in D.CUES):
+        # a hit on the first frame (the boom of a face-first opener) can make the AAC encode overshoot the true peak
+        loudnorm(pre, os.path.join(OUT, "final_audio_nofade.wav"))
+        fade_in(os.path.join(OUT, "final_audio_nofade.wav"), os.path.join(OUT, "final_audio.wav"))
+    else:
+        loudnorm(pre, os.path.join(OUT, "final_audio.wav"))     # -14 LUFS, -1.2 dBTP
     print("final", lufs(os.path.join(OUT, "final_audio.wav")), "LUFS")
 
 

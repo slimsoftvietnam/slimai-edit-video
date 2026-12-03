@@ -10,10 +10,17 @@ python render.py --project P --fmt youtube --ss 2 --parallel 2 OUT.mp4     (4K, 
 python render.py --project P --fmt tiktok  --range 10 20 OUT.mp4           (one process, a time range)
 python render.py --project P --fmt youtube --stills DIR 3.2 10.5 ...       (JPEG stills for layout review)
 python render.py --project P --fmt youtube --stills DIR auto               (two stills per registered event)
+python render.py --project P --fmt youtube --patch 61.2 64 250 252.5 [--parallel 2] OUT.mp4
+    A late design fix without a full render: re-renders only the chunks of the finished OUT.mp4 that overlap the
+    given output times (pairs t0 t1) and splices them in. Every chunk starts on a keyframe, so the rest is copied
+    as it is. The cut and the end hold must be the same as when OUT.mp4 was rendered (the frame count and the chunk
+    list OUT.chunks.json written by --parallel are checked). List every time the change touches: the other chunks
+    keep the old picture. The mix is then older than the design: run audio_mix.py again before finish.py.
 """
 import argparse
 import glob
 import hashlib
+import json
 import math
 import os
 import shutil
@@ -31,8 +38,19 @@ if __name__ == "__main__":
     ap.add_argument("--range", nargs=2, type=float)
     ap.add_argument("--crf", type=float, default=None)
     ap.add_argument("--stills", nargs="+", help="DIR t1 t2 ...")
+    ap.add_argument("--patch", nargs="+", help="t0 t1 [t0 t1 ...]: re-render these times of OUT only")
     ap.add_argument("out", nargs="?")
     ARGS = ap.parse_args()
+    if ARGS.patch:
+        # "--patch 61.2 64 OUT.mp4": argparse hands the output path to --patch as one more value
+        if ARGS.out is None and ARGS.patch[-1].lower().endswith((".mp4", ".mov", ".mkv")):
+            ARGS.out = ARGS.patch.pop()
+        try:
+            ARGS.patch = [float(v) for v in ARGS.patch]
+        except ValueError:
+            ap.error(f"--patch takes output times in seconds, got {ARGS.patch}")
+        if len(ARGS.patch) % 2 or not ARGS.patch or not ARGS.out:
+            ap.error("--patch takes pairs of output times (t0 t1 ...) and the finished render to patch")
     os.environ["EDIT_PROJECT"] = os.path.abspath(ARGS.project)
     os.environ["EDIT_FMT"] = ARGS.fmt
     os.environ["EDIT_SS"] = str(ARGS.ss)
@@ -670,6 +688,61 @@ def workers_for(n):
     return n
 
 
+def run_jobs(todo, n):
+    """render the chunks (f0, f1, path) of `todo` with n worker processes; a chunk that fails in a worker is rendered
+    once more here, on its own. Exits when one still fails."""
+    if todo:
+        n = min(workers_for(n), len(todo))
+        jobs = Queue()
+        for c in todo:
+            jobs.put(c)
+        for _ in range(n):
+            jobs.put(None)
+        procs = [Process(target=_worker, args=(jobs,)) for _ in range(n)]
+        for p in procs:
+            p.start()
+        for p in procs:
+            p.join()
+    failed = [c for c in todo if not os.path.exists(c[2])]
+    if failed:
+        print(f"{len(failed)} chunks failed in the workers; rendering them here, one at a time", flush=True)
+        for c in failed:
+            render_chunk(*c)
+    missing = [os.path.basename(c[2]) for c in todo if not os.path.exists(c[2])]
+    if missing:
+        sys.exit(f"{len(missing)} chunks failed ({', '.join(missing)}); run the same command again to resume")
+
+
+def concat(paths, out, workdir):
+    lst = os.path.join(workdir, "list.txt")
+    with open(lst, "w", encoding="utf-8") as fh:
+        for p in paths:
+            escaped = os.path.abspath(p).replace("'", "'\\''")
+            fh.write(f"file '{escaped}'\n")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out], check=True)
+
+
+def count_frames(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries",
+                        "stream=nb_read_packets", "-of", "csv=p=0", path], capture_output=True, text=True)
+    try:
+        return int(r.stdout.strip())
+    except ValueError:
+        return -1
+
+
+def manifest_path(out):
+    return os.path.splitext(out)[0] + ".chunks.json"
+
+
+def manifest(bounds):
+    """what a finished render was cut into, so that --patch can replace some of its chunks later"""
+    with open(os.path.join(E.PROJECT, "timeline.json"), "rb") as fh:
+        tl = hashlib.sha1(fh.read()).hexdigest()
+    return {"bounds": bounds, "frames": TOTAL_F, "fmt": E.FMT, "ss": SS, "crf": os.environ.get("EDIT_CRF"),
+            "timeline": tl}
+
+
 def render_parallel(out, n):
     parts_dir = os.path.splitext(out)[0] + "_parts"
     os.makedirs(parts_dir, exist_ok=True)
@@ -686,39 +759,83 @@ def render_parallel(out, n):
     chunks = [(a, b, os.path.join(parts_dir, f"part_{a:06d}_{b:06d}.mp4")) for a, b in zip(bounds[:-1], bounds[1:])]
     todo = [c for c in chunks if not os.path.exists(c[2])]
     print(f"{len(chunks)} chunks, {len(chunks) - len(todo)} already done", flush=True)
-    n = min(workers_for(n), max(1, len(todo)))
-    jobs = Queue()
-    for c in todo:
-        jobs.put(c)
-    for _ in range(n):
-        jobs.put(None)
-    procs = [Process(target=_worker, args=(jobs,)) for _ in range(n)]
-    for p in procs:
-        p.start()
-    for p in procs:
-        p.join()
-    failed = [c for c in chunks if not os.path.exists(c[2])]
-    if failed:
-        print(f"{len(failed)} chunks failed in the workers; rendering them here, one at a time", flush=True)
-        for c in failed:
-            render_chunk(*c)
-    missing = [os.path.basename(c[2]) for c in chunks if not os.path.exists(c[2])]
-    if missing:
-        sys.exit(f"{len(missing)} chunks failed ({', '.join(missing)}); run the same command again to resume")
-    lst = os.path.join(parts_dir, "list.txt")
-    with open(lst, "w", encoding="utf-8") as fh:
-        for c in chunks:
-            escaped = os.path.abspath(c[2]).replace("'", "'\\''")
-            fh.write(f"file '{escaped}'\n")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out], check=True)
+    run_jobs(todo, n)
+    concat([c[2] for c in chunks], out, parts_dir)
+    with open(manifest_path(out), "w", encoding="utf-8") as fh:
+        json.dump(manifest(bounds), fh)
     shutil.rmtree(parts_dir)
     print("done", out, flush=True)
+
+
+def patch_render(out, times, n):
+    """re-render the chunks of a finished render that overlap `times` (pairs of output seconds) and splice them in.
+    The finished file is split at the chunk edges by stream copy (each chunk was encoded on its own, so it starts on a
+    keyframe), the chosen chunks are rendered again with the same encoder, and the pieces are joined back. Frames
+    outside the chosen chunks stay bit for bit what they were."""
+    if not os.path.exists(out):
+        sys.exit(f"{out}: no finished render to patch")
+    bounds = chunk_bounds()
+    have = count_frames(out)
+    if have != TOTAL_F:
+        sys.exit(f"{out} has {have} frames and the edit now has {TOTAL_F}: the cut or the end hold changed since it "
+                 f"was rendered, so render it all again")
+    mp = manifest_path(out)
+    if os.path.exists(mp):
+        man = json.load(open(mp, encoding="utf-8"))
+        now = manifest(bounds)
+        for k in ("bounds", "frames", "fmt", "ss", "crf"):
+            if man.get(k) != now[k]:
+                sys.exit(f"{out} was rendered with another {k} ({man.get(k)} -> {now[k]}): render it all again")
+        if man.get("timeline") != now["timeline"]:
+            print("timeline.json changed since this render but the chunks and frame count did not: patching", flush=True)
+    else:
+        print(f"no {os.path.basename(mp)} next to the render: taking the chunk edges of the current cut (every piece "
+              f"is checked when the render is split)", flush=True)
+    chunks = list(zip(bounds[:-1], bounds[1:]))
+    pick = set()
+    for t0, t1 in zip(times[0::2], times[1::2]):
+        f0, f1 = int(math.floor(min(t0, t1) * FPS)) - 1, int(math.ceil(max(t0, t1) * FPS)) + 1
+        pick |= {i for i, (a, b) in enumerate(chunks) if a < f1 and b > f0}
+    if not pick:
+        sys.exit("those times are outside the video")
+    work = os.path.splitext(out)[0] + "_patch"
+    if os.path.isdir(work):
+        shutil.rmtree(work)
+    os.makedirs(work)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", out, "-map", "0:v:0", "-c", "copy", "-f", "segment",
+                    "-segment_frames", ",".join(str(a) for a, _ in chunks[1:]), "-reset_timestamps", "1",
+                    "-segment_format", "mp4", os.path.join(work, "old_%05d.mp4")], check=True)
+    for i, (a, b) in enumerate(chunks):
+        got = count_frames(os.path.join(work, f"old_{i:05d}.mp4"))
+        if got != b - a:
+            shutil.rmtree(work)
+            sys.exit(f"splitting {out} at the chunk edges gave {got} frames for chunk {a}-{b} instead of {b - a}: its "
+                     f"chunks are not where this cut puts them, so render it all again")
+    todo = [(chunks[i][0], chunks[i][1], os.path.join(work, f"new_{i:05d}.mp4")) for i in sorted(pick)]
+    print(f"re-rendering {len(todo)} of {len(chunks)} chunks: "
+          + ", ".join(f"{a / FPS:.1f}-{b / FPS:.1f} s" for a, b, _ in todo), flush=True)
+    t_start = time.time()
+    run_jobs(todo, max(1, n))
+    pieces = [os.path.join(work, f"new_{i:05d}.mp4" if i in pick else f"old_{i:05d}.mp4") for i in range(len(chunks))]
+    tmp = os.path.splitext(out)[0] + ".patch.tmp.mp4"
+    concat(pieces, tmp, work)
+    got = count_frames(tmp)
+    if got != TOTAL_F:
+        sys.exit(f"the patched render has {got} frames instead of {TOTAL_F}; {out} is untouched, pieces in {work}")
+    os.replace(tmp, out)
+    with open(mp, "w", encoding="utf-8") as fh:
+        json.dump(manifest(bounds), fh)
+    shutil.rmtree(work)
+    print(f"patched {out}: {len(todo)} chunks in {time.time() - t_start:.0f} s, {TOTAL_F} frames. The mix is older "
+          f"than the design now: run audio_mix.py again before finish.py", flush=True)
 
 
 if __name__ == "__main__":
     if ARGS.stills:
         ask = ARGS.stills[1:]
         stills(ARGS.stills[0], event_times() if ask == ["auto"] else [float(x) for x in ask])
+    elif ARGS.patch:
+        patch_render(ARGS.out, ARGS.patch, ARGS.parallel)
     elif ARGS.parallel:
         render_parallel(ARGS.out, ARGS.parallel)
     else:

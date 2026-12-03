@@ -6,6 +6,15 @@ For a request in the style of a film trailer: "kiểu trailer phim", "có twist"
 - `examples/vibe-code-trailer/` (55 s) was the first. Its shape and its score are still good, but it darkens the sky and the room, which the user later rejected: take only its recipes from it.
 - `examples/mcp-trailer/` (89 s, TikTok only) explains a term letter by letter, with a card for each letter as a chapter. It plays her question and her reaction to the twist as a split screen, him on top and her below: a layout the user asked for on that video and then approved for the skill.
 
+**Open on a face, never on black** (the user, 2026-12-02: "màn hình đen kịt k thu hút chú ý"). The five parts of tập 17's TikTok series all opened on a title over black with a braam, and she asked for openings that keep viewers to second 5. She sent a reference, @caocuongvuai's Claude workflow video (150k views, 6k saves). It opened on his face with a pop on frame 1, his voice at 0.2 s saying the topic with numbers, something new on screen about every second, and an impact with music at 5.3 s. It asked viewers to save it at 13 s and set up an open loop at 15-18 s ("bước số 4 cực kỳ quan trọng"). So:
+- **Frame 1 is the speaker,** or the strongest moment of the talk, with the hook as big text over the shot. The window title can live inside the shot (`fx.mask_title` over the picture), not on black.
+- **A boom on frame 1:** "giây đầu vào nên có sound kiểu boom thì mới hút". It is one of the two booms, at full strength at once (a boom from the top of its rise, plus a short crash so phones hear it). The voice comes in within 0.2 s, about 9 dB over the boom in the 300-3400 Hz band.
+- **Something new every second until 5 s**, then the music with a rise under the promise, not before it.
+- **A save prompt** (a pill and a ting, "lưu lại để dùng") once the value is clear, and an open loop early (tiles 1-2-3-4 with the last one lit).
+- **Black cards come after that,** between beats, as below. The examples open with a card over the question; keep their recipes, not their first seconds.
+
+**Cut the hedges.** A disclaimer right after the hook ("Cứ liều trả lời nhé, chưa chắc là đã đúng hoàn toàn") undercuts the speaker and spends 3 s of the most-watched part on nothing. The user asked for it out ("bỏ đoạn liều trả lời nhé"). Let the answer start on its first claim, unless the doubt is itself the point, and name the cut in `_nguon.txt`.
+
 Trailers are made for TikTok first, usually 45-90 s. Length comes second to what is said: keep the lines people would quote and the warm analogies, even past 60 s. The user rejected a cut that dropped "em biết quét nhà" to stay under a minute. The kit also renders 16:9: the bars become a letterbox and the captions sit on the lower bar like film subtitles. Before delivering a 16:9 version, give every hand-placed element a `pick()` position and review YouTube stills. The AI agent example shows what moved, and keeps its TikTok values unchanged:
 - **Chips and kickers** ride in the sky band at y 215, above the depth words, which sit around y 310-480 on 16:9.
 - **Layouts that start at the left edge** in 9:16 are shifted to the centre.
@@ -18,7 +27,7 @@ Trailers are made for TikTok first, usually 45-90 s. Length comes second to what
 
 | Part | Example | What happens |
 |---|---|---|
-| Hook | 0-7 s | The strongest social-proof line or question, on picture from the first frame. A boom as the thin bars slide in. A black card over a word of the question ("RỐT CUỘC", voice over black), then a braam on the question word. A one-line trailer kicker such as "DỰA TRÊN MỘT CUỘC TRÒ CHUYỆN CÓ THẬT" only if it is true. |
+| Hook | 0-7 s | The strongest social-proof line or question, on the speaker from the first frame, with the hook as big text and a boom on frame 1. Something new every second until the promise. A braam on the question word. A black card over a word of the question ("RỐT CUỘC", voice over black) only after about 5 s. A one-line trailer kicker such as "DỰA TRÊN MỘT CUỘC TRÒ CHUYỆN CÓ THẬT" only if it is true. |
 | The old way | 7-27 s | A card ("TRƯỚC ĐÂY"), then the problem as a montage. Each cut is one fragment of 1-2 s, a word behind the head and a drum hit. A counter on a dark plate grows (BƯỚC 01 → 08), and a clock doubles its speed halfway. It ends on the pain line ("quay lại… rất mất thời gian"): the counter rewinds, a riser builds, then a hard stop into silence. |
 | The turn | 1.6 s card | A date and a name on black with a braam: "THÁNG 2 · 2025 / MỘT CÁI TÊN / ra đời." |
 | The reveal | 29-39 s | Who coined it (chips), the question line, 0.3 s of silence, then the answer with something visibly collapsing. Here the eight steps are struck out on "triệt" and thrown out on "tiêu", in a PiP panel. |
@@ -48,6 +57,15 @@ Facts on cards (dates, names) are checked like captions. Karpathy named vibe cod
 **Shots stay wide.** Give every clip `"shot": "wide"` and leave `PUNCHES` empty. A vertical cut of a 1080p source is already a 1.78x blow-up, and the user does not want close faces. A cutaway to the listener is a wide shot of them (`SHOT_OVERRIDES` with `W_wide`).
 
 **Two people on camera: a split screen where both faces matter.** The hook question and the reaction to the twist work well as `split_screen()`, the man on top and the woman below, with the captions on the seam. Keep each split to a line or two, on cuts. The design playbook (section 6) has the details, and `examples/mcp-trailer/` does both.
+
+## A series from a long video
+
+For a TikTok request on a long talk (tập 17: 9 minutes, "đủ nội dung như bản YouTube"), the user chose neither one vertical cut nor one trailer. She wanted a series of parts: "Chia thành các tập, mỗi tập có thể 1, 2 câu > và có câu gợi ý liên kết giữa các tập để người xem tự tìm trên kênh > đưa cho tôi outline chia tập trước khi làm".
+- **Outline first.** Split the talk by its questions and send the outline before cutting anything. Keep one idea per part: the three layers of one idea go in one part, and a short point goes with the example it belongs to. She prefers fewer, fuller parts (1.5-3.5 min) over strict one-question parts. She merged a 67 s part 1 with part 2 ("tập 1 ngắn quá"), and two questions into one part 5.
+- **Then a 15 s test of part 1.** It needs a topic or curiosity line in the first 2 s, a text effect and a trailer boom. Render the rest only after she approves it.
+- **Each part has its own hook and a true twist.** It ends on a card that names the next part by a title viewers can search ("phần 2 · context là cái bàn · có trên kênh"). The last part sends viewers back to part 1.
+- **Each part is its own project** (`projects/<slug>-p1`, ...), with a copy of the transcript and its own `select.json`. The deliverables share the episode folder as `NN_<name>_TikTok_trailer_p1_v1`, `..._p2_v1`.
+- **The TikTok caption** for each part is in `platforms.md` (TikTok).
 
 ## Cut: `select.json`
 

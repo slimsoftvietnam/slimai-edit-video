@@ -73,21 +73,63 @@ def refine_end(t, next_start):
     return min(hi, k / 100.0 + 0.10)
 
 
+# A pause is a stretch whose 30 ms power average stays under THR + 4 dB. On the raw 10 ms frames alone, a few frames
+# of room noise above THR broke pauses into pieces shorter than min_gap and they were kept whole (tập 17: ~7 s of
+# 0.3-1.3 s pauses in a 77 s cut). Inside such a stretch the pause runs from the first raw run under THR (at least
+# 30 ms) that starts after the clip's first 50 ms to the last one that ends before its last 50 ms, so its edges sit
+# where the raw level has stayed under THR, as before: a soft word ending or onset keeps the same room, and every
+# pause the raw-frame search found is still cut (now with the faint noise between neighbouring pieces).
+PAUSE_LIFT = 4.0      # dB over THR for the 30 ms average
+QUIET_RUN = 3         # 10 ms frames under THR that start or end a pause
+P_DB, P_THR = db, THR
+P_DB30 = 10 * np.log10(np.convolve((fr ** 2).mean(1), np.ones(3) / 3, mode="same") + 1e-12)
+ORIG = os.path.join(proj, "audio48k_orig.wav")
+if os.path.exists(ORIG):
+    # level_voice.py lifted soft passages of audio48k.wav, and their room noise with them, so pauses there no longer
+    # read as silence (a levelled tập 05 came out 5.6 s longer). Pauses are found on the untouched recording; the
+    # cut points around words are still refined on audio48k.wav, where a lifted soft word is easier to see.
+    _sr, _a = wavfile.read(ORIG)
+    _a = _a.astype(np.float64)
+    if _a.ndim > 1:
+        _a = _a.mean(1)
+    _a /= max(1e-12, np.abs(_a).max())
+    _n = len(_a) // HOP
+    _p = (_a[: _n * HOP].reshape(_n, HOP) ** 2).mean(1)
+    P_DB = 10 * np.log10(_p + 1e-12)
+    P_DB30 = 10 * np.log10(np.convolve(_p, np.ones(3) / 3, mode="same") + 1e-12)
+    P_THR = max(np.percentile(P_DB, 8) + 9.0, np.percentile(P_DB, 75) - 24.0)
+    print(f"pauses found on audio48k_orig.wav (thr {P_THR:.1f} dB): audio48k.wav is levelled")
+
+
 def split_pauses(a, b, min_gap=0.30, keep=0.12):
     """Sub-ranges with long internal silences shortened."""
     i0, i1 = int(a * 100), int(b * 100)
-    sil = db[i0:i1] < THR
+    low = P_DB[i0:i1] < P_THR
+    quiet = (P_DB30[i0:i1] < P_THR + PAUSE_LIFT) | low
     out = []
     cur = a
     i = 0
-    n = len(sil)
+    n = len(quiet)
     while i < n:
-        if sil[i]:
+        if quiet[i]:
             j = i
-            while j < n and sil[j]:
+            while j < n and quiet[j]:
                 j += 1
-            if (j - i) / 100.0 >= min_gap and i > 5 and j < n - 5:
-                g0, g1 = (i0 + i) / 100.0, (i0 + j) / 100.0
+            runs, k = [], i
+            while k < j:
+                if low[k]:
+                    m = k
+                    while m < j and low[m]:
+                        m += 1
+                    if m - k >= QUIET_RUN:
+                        runs.append((k, m))
+                    k = m
+                else:
+                    k += 1
+            starts = [r[0] for r in runs if r[0] > 5]
+            ends = [r[1] for r in runs if r[1] < n - 5]
+            if starts and ends and (ends[-1] - starts[0]) / 100.0 >= min_gap:
+                g0, g1 = (i0 + starts[0]) / 100.0, (i0 + ends[-1]) / 100.0
                 out.append((cur, g0 + keep / 2))
                 cur = g1 - keep / 2
             i = j

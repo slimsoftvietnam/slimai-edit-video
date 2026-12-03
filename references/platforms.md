@@ -60,6 +60,8 @@ YouTube does not publish how it ranks videos. What creator-tool sites reported b
 - **How to upload**: desktop or Wi-Fi. Avoid cellular and re-sharing from another app, which compresses twice.
 - **Layout safe zones**: `design-playbook.md`.
 - **Cover**: a still with the strongest depth word. Choose a frame where the word is fully formed.
+- **Caption** (the TikTok kit, `_kit.txt`): a TikTok video has no title box, so the first line of the caption is the title, keyword first. A series part names the next part the way viewers would search for it. Then 5 hashtags, a save prompt and a one-word comment prompt ("comment 'context' để nhận…"). Tập 17's parts went out this way when the user asked for a caption "sao cho viral được theo thuật toán tiktok".
+- **A lighter copy for a phone upload**: a master over the app's limit gets a copy at about 12 Mbps (two-pass x264, the sound copied as it is). Tập 17 part 1 went from 2:46 at 400 MB to 252 MB.
 
 TikTok re-encodes every upload at a much lower bitrate, so the file on the platform always looks softer than the master. Large high-contrast type, wide shots and uncluttered frames survive it best.
 
